@@ -1,11 +1,15 @@
 name: Go
 on:
-  pull_request:
-    paths:
+  push:
+    branches:
+      - "renovate/**"
+    paths: &go-paths
       - go.sum
       - go.mod
       - "**.go"
-      - .github/workflows/go.yml
+      - ".github/workflows/**"
+  pull_request:
+    paths: *go-paths
 jobs:
   build:
     name: Test
