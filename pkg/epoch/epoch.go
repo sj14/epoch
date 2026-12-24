@@ -131,12 +131,10 @@ func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) 
 
 	// "2006-01-02T15:04:05Z07:00"
 	if t, err := time.ParseInLocation(time.RFC3339, input, tz); err == nil {
+		if strings.ContainsAny(input, ".,") {
+			return t, time.RFC3339Nano, nil
+		}
 		return t, time.RFC3339, nil
-	}
-
-	// "2006-01-02T15:04:05.999999999Z07:00"
-	if t, err := time.ParseInLocation(time.RFC3339Nano, input, tz); err == nil {
-		return t, time.RFC3339Nano, nil
 	}
 
 	// "02 Jan 06 15:04 MST"
@@ -174,24 +172,11 @@ func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) 
 		return t, time.Kitchen, nil
 	}
 
-	// "Jan _2 15:04:05"
-	if t, err := time.ParseInLocation(time.Stamp, input, tz); err == nil {
-		return t, time.Stamp, nil
-	}
-
-	// "Jan _2 15:04:05.000"
-	if t, err := time.ParseInLocation(time.StampMilli, input, tz); err == nil {
-		return t, time.StampMilli, nil
-	}
-
-	// "Jan _2 15:04:05.000000"
-	if t, err := time.ParseInLocation(time.StampMicro, input, tz); err == nil {
-		return t, time.StampMicro, nil
-	}
-
-	// "Jan _2 15:04:05.000000000"
-	if t, err := time.ParseInLocation(time.StampNano, input, tz); err == nil {
-		return t, time.StampNano, nil
+	// Parse the precision-specific layouts first: Stamp also accepts fractions.
+	for _, layout := range []string{time.StampNano, time.StampMicro, time.StampMilli, time.Stamp} {
+		if t, err := time.ParseInLocation(layout, input, tz); err == nil {
+			return t, layout, nil
+		}
 	}
 
 	// "Mon, 02 Jan 2006 15:04:05 GMT"
