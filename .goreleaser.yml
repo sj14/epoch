@@ -31,6 +31,11 @@ archives:
       - epoch
     formats:
       - binary
+  - id: epoch-nix
+    ids:
+      - epoch
+    formats:
+      - tar.gz
   - id: epoch-full
     ids:
       - epoch-full
@@ -70,7 +75,7 @@ homebrew_casks:
 nix:
   - name: epoch
     ids:
-      - epoch
+      - epoch-nix
     skip_upload: false
     repository:
       owner: sj14
