@@ -175,7 +175,7 @@ func readInput() (string, error) {
 
 func readLine(r io.Reader) (string, error) {
 	input, err := bufio.NewReader(r).ReadString('\n')
-	if err != nil && !(err == io.EOF && len(input) > 0) {
+	if err != nil && (err != io.EOF || input == "") {
 		return "", fmt.Errorf("failed to read input: %w", err)
 	}
 	return strings.TrimSpace(input), nil
