@@ -57,28 +57,37 @@ type calculation struct {
 	unit     string
 }
 
+func applyCalculations(t time.Time, calculations []calculation) (time.Time, error) {
+	for _, calc := range calculations {
+		result, err := epoch.CalculateChecked(t, calc.operator, calc.amount, calc.unit)
+		if err != nil {
+			return time.Time{}, err
+		}
+		t = result
+	}
+	return t, nil
+}
+
 func run(input string, now, calc string, unit, formatName, tz string, quiet bool) (string, error) {
 	var (
 		err          error
 		calculations []calculation
 	)
 
-	calcInpufStrings := strings.Split(calc, " ")
-	for _, calcInputString := range calcInpufStrings {
-		if strings.TrimSpace(calcInputString) == "" {
-			continue
-		}
-		operator, err := epoch.ToOperator(calcInputString[:1])
+	for _, token := range strings.Fields(calc) {
+		operator, err := epoch.ToOperator(token[:1])
 		if err != nil {
 			return "", err
 		}
-
-		amount, err := strconv.Atoi(calcInputString[1 : len(calcInputString)-1])
-		if err != nil {
-			return "", err
+		end := 1
+		for end < len(token) && token[end] >= '0' && token[end] <= '9' {
+			end++
 		}
-
-		suffix := calcInputString[len(calcInputString)-1:]
+		amount, err := strconv.Atoi(token[1:end])
+		if err != nil {
+			return "", fmt.Errorf("invalid calculation %q: %w", token, err)
+		}
+		suffix := token[end:]
 		calculations = append(calculations, calculation{operator: operator, amount: amount, unit: suffix})
 	}
 
@@ -97,8 +106,9 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 
 		if len(calculations) > 0 {
 			// when applying arithmetics here, return as timestamp again
-			for _, calc := range calculations {
-				t = epoch.Calculate(t, calc.operator, calc.amount, calc.unit)
+			t, err = applyCalculations(t, calculations)
+			if err != nil {
+				return "", err
 			}
 			// always quite as we already output unit above in parseTimestmap
 			return strconv.FormatInt(timestamp(t, unit, true), 10), nil
@@ -120,8 +130,9 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 		}
 		t = t.In(location(tz))
 
-		for _, calc := range calculations {
-			t = epoch.Calculate(t, calc.operator, calc.amount, calc.unit)
+		t, err = applyCalculations(t, calculations)
+		if err != nil {
+			return "", err
 		}
 
 		format, err := epoch.FormatName(formatName)
@@ -139,8 +150,9 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 		log.Fatalf("failed to convert input: %v", err)
 	}
 
-	for _, calc := range calculations {
-		t = epoch.Calculate(t, calc.operator, calc.amount, calc.unit)
+	t, err = applyCalculations(t, calculations)
+	if err != nil {
+		return "", err
 	}
 
 	return strconv.FormatInt(timestamp(t, unit, quiet), 10), nil
