@@ -38,18 +38,28 @@ func ParseUnit(input string) (TimeUnit, error) {
 
 // ToTimestamp takes Go's default time type returns a timestamp of the given unit.
 func ToTimestamp(t time.Time, unit TimeUnit) (int64, error) {
+	var value int64
+	var precision time.Duration
 	switch unit {
 	case UnitSeconds:
 		return t.Unix(), nil
 	case UnitMilliseconds:
-		return t.UnixMilli(), nil
+		value, precision = t.UnixMilli(), time.Millisecond
 	case UnitMicroseconds:
-		return t.UnixMicro(), nil
+		value, precision = t.UnixMicro(), time.Microsecond
 	case UnitNanoseconds:
-		return t.UnixNano(), nil
+		value, precision = t.UnixNano(), time.Nanosecond
 	default:
 		return 0, fmt.Errorf("unknown unit '%v'", unit)
 	}
+	decoded, err := ParseTimestamp(value, unit)
+	if err != nil {
+		return 0, err
+	}
+	if !decoded.Equal(t.Truncate(precision)) {
+		return 0, fmt.Errorf("timestamp out of range at %s precision", precision)
+	}
+	return value, nil
 }
 
 func abs(i int64) int64 {
