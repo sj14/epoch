@@ -105,7 +105,7 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 		}
 
 		format, err := epoch.FormatName(formatName)
-		return t.Format(format), err
+		return formatTime(t, format), err
 	}
 
 	// Likely not an epoch timestamp as input. But a timezone and/or format was specified. Convert formatted input to another timezone and/or format.
@@ -125,7 +125,7 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 		}
 
 		format, err := epoch.FormatName(formatName)
-		return t.Format(format), err
+		return formatTime(t, format), err
 	}
 
 	// Likely not an epoch timestamp as input, output formatted input time to timestamp.
@@ -144,6 +144,13 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 	}
 
 	return strconv.FormatInt(timestamp(t, unit, quiet), 10), nil
+}
+
+func formatTime(t time.Time, layout string) string {
+	if layout == epoch.TimeFormatHTTP {
+		t = t.UTC()
+	}
+	return t.Format(layout)
 }
 
 // read program input from stdin or argument
