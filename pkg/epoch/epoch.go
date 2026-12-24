@@ -65,13 +65,9 @@ func ParseTimestamp(timestamp int64, unit TimeUnit) (time.Time, error) {
 	case UnitSeconds:
 		return time.Unix(timestamp, 0), nil
 	case UnitMilliseconds:
-		// add digits to match nanosecond accuracy
-		timestamp *= 1000 * 1000
-		return time.Unix(0, timestamp), nil
+		return time.UnixMilli(timestamp), nil
 	case UnitMicroseconds:
-		// add digits to match nanosecond accuracy
-		timestamp *= 1000
-		return time.Unix(0, timestamp), nil
+		return time.UnixMicro(timestamp), nil
 	case UnitNanoseconds:
 		return time.Unix(0, timestamp), nil
 	default:

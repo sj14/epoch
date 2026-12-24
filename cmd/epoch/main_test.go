@@ -33,6 +33,9 @@ func TestRun(t *testing.T) {
 		{name: "timestamp/timezone/unitsuffix", args: args{input: "1595087205us", tzFlag: "Europe/Berlin", unitFlag: "guess"}, want: "1970-01-01 01:26:35.087205 +0100 CET"},
 		{name: "timestamp/timezone/unit", args: args{input: "1595087205", tzFlag: "Europe/Berlin", unitFlag: "ms"}, want: "1970-01-19 12:04:47.205 +0100 CET"},
 		{name: "timestamp/timezone", args: args{input: "1595087205", tzFlag: "UTC", unitFlag: "guess"}, want: "2020-07-18 15:46:45 +0000 UTC"},
+		{name: "timestamp/timezone/milliseconds/year 9999", args: args{input: "253402300799999", tzFlag: "UTC", unitFlag: "guess"}, want: "9999-12-31 23:59:59.999 +0000 UTC"},
+		{name: "timestamp/timezone/nanoseconds", args: args{input: "1548449513123456789", tzFlag: "UTC", unitFlag: "guess"}, want: "2019-01-25 20:51:53.123456789 +0000 UTC"},
+		{name: "timestamp/timezone/decimal places", args: args{input: "1595087205.9", tzFlag: "UTC", unitFlag: "guess"}, want: "2020-07-18 15:46:45 +0000 UTC"},
 		{name: "timestamp/timezone/format", args: args{input: "1595087205", formatFlag: "ruby", tzFlag: "UTC", unitFlag: "guess"}, want: "Sat Jul 18 15:46:45 +0000 2020"},
 
 		// arithmetics

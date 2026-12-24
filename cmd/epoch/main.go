@@ -92,8 +92,8 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 	}
 
 	// If the input can be parsed as a number, we assume it's an epoch timestamp. Convert to formatted string.
-	if i, err := strconv.ParseFloat(input, 64); err == nil {
-		t := parseTimestamp(unit, int64(i), quiet).In(location(tz))
+	if i, err := parseNumber(input); err == nil {
+		t := parseTimestamp(unit, i, quiet).In(location(tz))
 
 		if len(calculations) > 0 {
 			// when applying arithmetics here, return as timestamp again
@@ -204,6 +204,17 @@ func parseUnit(input, unitFlag string) (string, string, error) {
 		return inputTrim, unit, nil
 	}
 	return input, unitFlag, nil
+}
+
+// parseNumber parses a timestamp and drops its decimal places, if there are any.
+func parseNumber(input string) (int64, error) {
+	// A float64 can't hold all digits of a nanosecond timestamp, so try an integer first.
+	if i, err := strconv.ParseInt(input, 10, 64); err == nil {
+		return i, nil
+	}
+
+	f, err := strconv.ParseFloat(input, 64)
+	return int64(f), err
 }
 
 func timestamp(t time.Time, unitFlag string, quiete bool) int64 {

@@ -182,6 +182,21 @@ func TestParseTimestamp(t *testing.T) {
 			given:       givenType{timestamp: 1549741094065178000, unit: UnitNanoseconds},
 			expected:    expecedType{time: time.Date(2019, 2, 9, 19, 38, 14, 65178000, time.UTC)},
 		},
+		{
+			description: "milliseconds/beyond nanosecond range",
+			given:       givenType{timestamp: 253402300799999, unit: UnitMilliseconds},
+			expected:    expecedType{time: time.Date(9999, 12, 31, 23, 59, 59, 999000000, time.UTC)},
+		},
+		{
+			description: "milliseconds/before nanosecond range",
+			given:       givenType{timestamp: -62135596800000, unit: UnitMilliseconds},
+			expected:    expecedType{time: time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)},
+		},
+		{
+			description: "microseconds/beyond nanosecond range",
+			given:       givenType{timestamp: 253402300799999999, unit: UnitMicroseconds},
+			expected:    expecedType{time: time.Date(9999, 12, 31, 23, 59, 59, 999999000, time.UTC)},
+		},
 	}
 
 	for _, tt := range testCases {
