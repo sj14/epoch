@@ -18,6 +18,8 @@
           ];
         };
 
+        packages.bin = pkgs.callPackage ./nix/epoch-bin.nix { };
+
         packages.default = pkgs.buildGoModule {
           pname = "epoch";
           version = "undefined";

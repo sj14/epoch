@@ -74,6 +74,7 @@ homebrew_casks:
 
 nix:
   - name: epoch
+    path: nix/epoch-bin.nix
     ids:
       - epoch-nix
     skip_upload: false

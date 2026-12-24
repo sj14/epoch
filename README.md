@@ -62,6 +62,15 @@ Using the [Homebrew](https://brew.sh/) package manager for macOS:
 brew install sj14/tap/epoch
 ```
 
+### Nix
+
+With flakes enabled, run `epoch` from source or use the prebuilt release:
+
+```bash
+nix run github:sj14/epoch          # Build from source
+nix run github:sj14/epoch#bin      # Use the prebuilt binary
+```
+
 ### Manually
 
 It's also possible to install the latest version with `go install`:
