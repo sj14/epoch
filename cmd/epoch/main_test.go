@@ -51,7 +51,7 @@ func TestRun(t *testing.T) {
 
 		{name: "arithmetics timestamp/timezone/unitsuffix", args: args{input: "1595087205us", calc: "+1h", tzFlag: "MST", unitFlag: "guess"}, want: "5195087205"},
 		{name: "arithmetics timestamp/timezone/unit", args: args{input: "1595087205", calc: "+1h", tzFlag: "MST", unitFlag: "ms"}, want: "1598687205"},
-		{name: "arithmetics timestamp/timezone/multiple", args: args{input: "1595087205", calc: "-30m +1h -5D +3W -6M +2Y", tzFlag: "MST"}, want: "1643905005"},
+		{name: "arithmetics timestamp/timezone/multiple", args: args{input: "1595087205", calc: "-30m +1h -5D +3W -6M +2Y", tzFlag: "MST", unitFlag: "guess"}, want: "1643905005"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -91,17 +91,24 @@ func run(input string, now, calc string, unit, formatName, tz string, quiet bool
 		return "", err
 	}
 
+	if unit != "guess" {
+		if _, err := epoch.ParseUnit(unit); err != nil {
+			return "", err
+		}
+	}
+
 	// If the input can be parsed as a number, we assume it's an epoch timestamp. Convert to formatted string.
 	if i, err := parseNumber(input); err == nil {
-		t := parseTimestamp(unit, i, quiet).In(location(tz))
+		t, resolvedUnit := parseTimestamp(unit, i, quiet)
+		t = t.In(location(tz))
 
 		if len(calculations) > 0 {
 			// when applying arithmetics here, return as timestamp again
 			for _, calc := range calculations {
 				t = epoch.Calculate(t, calc.operator, calc.amount, calc.unit)
 			}
-			// always quite as we already output unit above in parseTimestmap
-			return strconv.FormatInt(timestamp(t, unit, true), 10), nil
+			value, err := epoch.ToTimestamp(t, resolvedUnit)
+			return strconv.FormatInt(value, 10), err
 		}
 
 		format, err := epoch.FormatName(formatName)
@@ -230,7 +237,7 @@ func timestamp(t time.Time, unitFlag string, quiete bool) int64 {
 		// use seconds as default unit
 		unit = epoch.UnitSeconds
 		if !quiete {
-			fmt.Println("using seconds as unit")
+			fmt.Fprintln(os.Stderr, "using seconds as unit")
 		}
 	}
 
@@ -242,7 +249,7 @@ func timestamp(t time.Time, unitFlag string, quiete bool) int64 {
 	return timestamp
 }
 
-func parseTimestamp(unitFlag string, i int64, quiete bool) time.Time {
+func parseTimestamp(unitFlag string, i int64, quiete bool) (time.Time, epoch.TimeUnit) {
 	unit, err := epoch.ParseUnit(unitFlag)
 	if err != nil {
 		unit = epoch.GuessUnit(i, time.Now())
@@ -265,7 +272,7 @@ func parseTimestamp(unitFlag string, i int64, quiete bool) time.Time {
 	if err != nil {
 		log.Fatalf("failed to convert from timestamp: %v", err)
 	}
-	return t
+	return t, unit
 }
 
 func location(tz string) *time.Location {
