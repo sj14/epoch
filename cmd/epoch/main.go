@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math/big"
 	"os"
 	"strconv"
 	"strings"
@@ -213,8 +214,21 @@ func parseNumber(input string) (int64, error) {
 		return i, nil
 	}
 
-	f, err := strconv.ParseFloat(input, 64)
-	return int64(f), err
+	// Keep enough bits for every input digit before truncating toward zero.
+	f, _, err := big.ParseFloat(input, 10, uint(len(input))*4+64, big.ToNearestEven)
+	if err != nil {
+		return 0, err
+	}
+	// Bound the exponent before allocating the integer for scientific notation.
+	if f.IsInf() || f.MantExp(nil) > 64 {
+		return 0, strconv.ErrRange
+	}
+	value, _ := f.Int(nil)
+	if !value.IsInt64() {
+		return 0, strconv.ErrRange
+	}
+	return value.Int64(), nil
+
 }
 
 func timestamp(t time.Time, unitFlag string, quiete bool) int64 {
