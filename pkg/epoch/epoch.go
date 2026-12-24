@@ -121,7 +121,7 @@ const (
 func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) {
 	// "Mon, 02 Jan 2006 15:04:05 MST"
 	if t, err := time.ParseInLocation(time.RFC1123, input, tz); err == nil {
-		return t, time.RFC1123, nil
+		return parsedZone(t, time.RFC1123, tz)
 	}
 
 	// "Mon, 02 Jan 2006 15:04:05 -0700"
@@ -141,7 +141,7 @@ func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) 
 
 	// "02 Jan 06 15:04 MST"
 	if t, err := time.ParseInLocation(time.RFC822, input, tz); err == nil {
-		return t, time.RFC822, nil
+		return parsedZone(t, time.RFC822, tz)
 	}
 
 	// "02 Jan 06 15:04 -0700"
@@ -151,7 +151,7 @@ func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) 
 
 	// "Monday, 02-Jan-06 15:04:05 MST"
 	if t, err := time.ParseInLocation(time.RFC850, input, tz); err == nil {
-		return t, time.RFC850, nil
+		return parsedZone(t, time.RFC850, tz)
 	}
 
 	// "Mon Jan _2 15:04:05 2006"
@@ -161,7 +161,7 @@ func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) 
 
 	// "Mon Jan _2 15:04:05 MST 2006"
 	if t, err := time.ParseInLocation(time.UnixDate, input, tz); err == nil {
-		return t, time.UnixDate, nil
+		return parsedZone(t, time.UnixDate, tz)
 	}
 
 	// "Mon Jan 02 15:04:05 -0700 2006"
@@ -209,6 +209,18 @@ func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) 
 	}
 
 	return time.Time{}, "", ErrParseFormatted
+}
+
+// ParseInLocation creates a fixed zero-offset location for unknown abbreviations.
+func parsedZone(t time.Time, layout string, tz *time.Location) (time.Time, string, error) {
+	name, offset := t.Zone()
+	if t.Location() == tz || t.Location() == time.UTC || offset != 0 {
+		return t, layout, nil
+	}
+	if name != "GMT" && name != "UT" {
+		return time.Time{}, "", fmt.Errorf("%w: unknown zone %q in %s; use a numeric offset", ErrParseFormatted, name, tz)
+	}
+	return t, layout, nil
 }
 
 // Operator for arithemtic operation.
