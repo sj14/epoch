@@ -27,19 +27,21 @@ builds:
 
 archives:
   - id: epoch
-    builds:
+    ids:
       - epoch
-    format: binary
+    formats:
+      - binary
   - id: epoch-full
-    builds:
+    ids:
       - epoch-full
-    format: binary
+    formats:
+      - binary
 
 checksum:
   name_template: "checksums.txt"
 
 snapshot:
-  name_template: "{{ .Tag }}-next-{{.Commit}}"
+  version_template: "{{ .Tag }}-next-{{.Commit}}"
 
 # nfpms:
 #   - maintainer: Simon Jürgensmeyyer <simon.juergensmeyer@gmail.com>
