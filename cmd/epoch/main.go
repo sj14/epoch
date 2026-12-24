@@ -59,7 +59,7 @@ type calculation struct {
 
 func applyCalculations(t time.Time, calculations []calculation) (time.Time, error) {
 	for _, calc := range calculations {
-		result, err := epoch.CalculateChecked(t, calc.operator, calc.amount, calc.unit)
+		result, err := epoch.Calculate(t, calc.operator, calc.amount, calc.unit)
 		if err != nil {
 			return time.Time{}, err
 		}

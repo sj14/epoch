@@ -237,14 +237,9 @@ func ToOperator(s string) (Operator, error) {
 	return Undefined, fmt.Errorf("%w: '%v'", ErrUnkownOperator, s)
 }
 
-// Calculate does basic add/sub calculations on the given input.
-func Calculate(input time.Time, op Operator, amount int, unit string) time.Time {
-	result, _ := CalculateChecked(input, op, amount, unit)
-	return result
-}
-
-// CalculateChecked returns an error for an unknown operator or unit.
-func CalculateChecked(input time.Time, op Operator, amount int, unit string) (time.Time, error) {
+// Calculate adds or subtracts the given amount of time.
+// It returns an error for an unknown operator or unit.
+func Calculate(input time.Time, op Operator, amount int, unit string) (time.Time, error) {
 	switch op {
 	case Add:
 	case Sub:
