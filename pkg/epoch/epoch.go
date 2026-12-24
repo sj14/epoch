@@ -237,11 +237,15 @@ func ToOperator(s string) (Operator, error) {
 	return Undefined, fmt.Errorf("%w: '%v'", ErrUnkownOperator, s)
 }
 
-// Calculate does basic add/sub calculations on the given input.
-func Calculate(input time.Time, op Operator, amount int, unit string) time.Time {
+// Calculate adds or subtracts the given amount of time.
+// It returns an error for an unknown operator or unit.
+func Calculate(input time.Time, op Operator, amount int, unit string) (time.Time, error) {
 	switch op {
+	case Add:
 	case Sub:
 		amount = -amount
+	default:
+		return time.Time{}, ErrUnkownOperator
 	}
 
 	var duration time.Duration
@@ -249,33 +253,33 @@ func Calculate(input time.Time, op Operator, amount int, unit string) time.Time 
 	switch unit {
 	case "ns":
 		duration = time.Duration(amount) * time.Nanosecond
-		return input.Add(duration)
+		return input.Add(duration), nil
 	case "us":
 		duration = time.Duration(amount) * time.Microsecond
-		return input.Add(duration)
+		return input.Add(duration), nil
 	case "ms":
 		duration = time.Duration(amount) * time.Millisecond
-		return input.Add(duration)
+		return input.Add(duration), nil
 	case "s":
 		duration = time.Duration(amount) * time.Second
-		return input.Add(duration)
+		return input.Add(duration), nil
 	case "m":
 		duration = time.Duration(amount) * time.Minute
-		return input.Add(duration)
+		return input.Add(duration), nil
 	case "h":
 		duration = time.Duration(amount) * time.Hour
-		return input.Add(duration)
+		return input.Add(duration), nil
 	case "D":
-		return input.AddDate(0, 0, amount)
+		return input.AddDate(0, 0, amount), nil
 	case "W":
-		return input.AddDate(0, 0, amount*7)
+		return input.AddDate(0, 0, amount*7), nil
 	case "M":
-		return input.AddDate(0, amount, 0)
+		return input.AddDate(0, amount, 0), nil
 	case "Y":
-		return input.AddDate(amount, 0, 0)
+		return input.AddDate(amount, 0, 0), nil
 	}
 
-	return time.Time{}
+	return time.Time{}, fmt.Errorf("unknown calculation unit %q", unit)
 }
 
 // FormatName returns the formatting to the given name (e.g. 'unix' or 'rfc3339').
