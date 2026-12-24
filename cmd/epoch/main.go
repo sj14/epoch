@@ -222,13 +222,17 @@ func parseUnit(input, unitFlag string) (string, string, error) {
 
 // parseNumber parses a timestamp and drops its decimal places, if there are any.
 func parseNumber(input string) (int64, error) {
-	// A float64 can't hold all digits of a nanosecond timestamp, so try an integer first.
-	if i, err := strconv.ParseInt(input, 10, 64); err == nil {
-		return i, nil
+	whole, fraction, _ := strings.Cut(input, ".")
+	for _, digit := range fraction {
+		if digit < '0' || digit > '9' {
+			return 0, strconv.ErrSyntax
+		}
 	}
-
-	f, err := strconv.ParseFloat(input, 64)
-	return int64(f), err
+	// A fraction without an integer part (e.g. -.5) truncates to zero.
+	if fraction != "" && (whole == "" || whole == "+" || whole == "-") {
+		return 0, nil
+	}
+	return strconv.ParseInt(whole, 10, 64)
 }
 
 func timestamp(t time.Time, unitFlag string, quiete bool) int64 {
