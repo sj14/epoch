@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -11,7 +12,6 @@ func TestRun(t *testing.T) {
 		unitFlag   string
 		formatFlag string
 		tzFlag     string
-		quietFlag  bool
 		calc       string
 	}
 	tests := []struct {
@@ -20,6 +20,11 @@ func TestRun(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
+		{name: "invalid date", args: args{input: "invalid", unitFlag: "guess"}, wantErr: true},
+		{name: "invalid timezone", args: args{input: "0s", tzFlag: "Invalid/Zone", unitFlag: "guess"}, wantErr: true},
+		{name: "timestamp overflow", args: args{input: "9999-12-31T23:59:59Z", unitFlag: "ns"}, wantErr: true},
+		{name: "conflicting units", args: args{input: "1ms", unitFlag: "s"}, wantErr: true},
+
 		// Remember that timezone "Local" can't be used as the CI might have a different timezone!
 		{name: "empty input", args: args{now: "2020-07-18 17:46:45.215239 +0200 CEST", unitFlag: "guess"}, want: "1595087205"},
 		{name: "empty input/utc", args: args{now: "2020-07-18 17:46:45.215239 +0200 CEST", tzFlag: "UTC", unitFlag: "guess"}, want: "2020-07-18 15:46:45.215239 +0000 UTC"},
@@ -55,7 +60,7 @@ func TestRun(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := run(tt.args.input, tt.args.now, tt.args.calc, tt.args.unitFlag, tt.args.formatFlag, tt.args.tzFlag, tt.args.quietFlag)
+			got, err := run(tt.args.input, tt.args.now, tt.args.calc, tt.args.unitFlag, tt.args.formatFlag, tt.args.tzFlag, true)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("run() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -63,7 +68,81 @@ func TestRun(t *testing.T) {
 			if got != tt.want {
 				t.Errorf("run() = %v, want %v", got, tt.want)
 			}
-
 		})
+	}
+}
+
+func TestCalculationTokens(t *testing.T) {
+	got, err := run("0ns", "", "+1ms +2us +3ns", "guess", "", "UTC", true)
+	if err != nil || got != "1002003" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	for _, token := range []string{"+", "-", "+1d", "--1h", "+1", "+ms"} {
+		if _, err := run("0s", "", token, "guess", "", "UTC", true); err == nil {
+			t.Errorf("accepted %q", token)
+		}
+	}
+}
+
+func TestHTTPTime(t *testing.T) {
+	for _, input := range []string{"0s", "1970-01-01T01:00:00+01:00"} {
+		got, err := run(input, "", "", "guess", "http", "Europe/Berlin", true)
+		if err != nil || got != "Thu, 01 Jan 1970 00:00:00 GMT" {
+			t.Errorf("%s: got %q, %v", input, got, err)
+		}
+	}
+}
+
+func TestParseNumber(t *testing.T) {
+	for input, want := range map[string]int64{
+		"1548449513123456789.0": 1548449513123456789,
+		"9223372036854775807.9": 9223372036854775807,
+		"-123.9":                -123,
+		"-.5":                   0,
+		"1.":                    1,
+	} {
+		got, err := parseNumber(input)
+		if err != nil || got != want {
+			t.Errorf("parseNumber(%q) = %d, %v; want %d", input, got, err, want)
+		}
+	}
+
+	for _, input := range []string{
+		"9223372036854775808", "-9223372036854775809.0",
+		"1e3", "1.23e3", "1.2.3", "1.foo", ".", "NaN", "Inf",
+	} {
+		if _, err := parseNumber(input); err == nil {
+			t.Errorf("accepted %q", input)
+		}
+	}
+}
+
+func TestReadLine(t *testing.T) {
+	for _, input := range []string{"0s", "0s\n1s"} {
+		got, err := readLine(strings.NewReader(input))
+		if err != nil || got != "0s" {
+			t.Errorf("got %q, %v", got, err)
+		}
+	}
+}
+
+func TestGuessedCalculationUnits(t *testing.T) {
+	for input, want := range map[string]string{
+		"1595087205123":       "1595087206123",
+		"1595087205123456":    "1595087206123456",
+		"1595087205123456789": "1595087206123456789",
+	} {
+		got, err := run(input, "", "+1s", "guess", "", "UTC", true)
+		if err != nil || got != want {
+			t.Errorf("%s: got %q, %v", input, got, err)
+		}
+	}
+}
+
+func TestInvalidUnit(t *testing.T) {
+	for _, input := range []string{"123", "2020-01-01T00:00:00Z"} {
+		if _, err := run(input, "", "", "typo", "", "", true); err == nil {
+			t.Errorf("accepted invalid unit for %s", input)
+		}
 	}
 }

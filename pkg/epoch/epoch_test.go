@@ -2,7 +2,7 @@ package epoch
 
 import (
 	"errors"
-	"reflect"
+	"math"
 	"testing"
 	"time"
 )
@@ -10,6 +10,9 @@ import (
 func equalError(t *testing.T, got, want error) {
 	t.Helper()
 
+	if got == nil && want == nil {
+		return
+	}
 	if (got == nil && want != nil) ||
 		(got != nil && want == nil) ||
 		(got.Error() != want.Error()) {
@@ -17,10 +20,10 @@ func equalError(t *testing.T, got, want error) {
 	}
 }
 
-func equal[T any](t *testing.T, got, want T) {
+func equal[T comparable](t *testing.T, got, want T) {
 	t.Helper()
 
-	if !reflect.DeepEqual(got, want) {
+	if got != want {
 		t.Fatalf("got '%#v', want '%#v\n", got, want)
 	}
 }
@@ -53,7 +56,7 @@ func TestParseUnit(t *testing.T) {
 			expected:    UnitMicroseconds,
 		},
 		{
-			description: "nanosecods",
+			description: "nanoseconds",
 			given:       "ns",
 			expected:    UnitNanoseconds,
 		},
@@ -62,11 +65,8 @@ func TestParseUnit(t *testing.T) {
 	for _, tt := range testCases {
 		t.Run(tt.description, func(t *testing.T) {
 			unit, err := ParseUnit(tt.given)
+			equalError(t, err, tt.expectedErr)
 			if err != nil {
-				equalError(t, err, tt.expectedErr)
-				return
-			} else if tt.expectedErr != nil {
-				equalError(t, err, tt.expectedErr)
 				return
 			}
 			equal(t, unit, tt.expected)
@@ -80,7 +80,7 @@ func TestToTimestamp(t *testing.T) {
 		unit TimeUnit
 	}
 
-	type expecedType struct {
+	type expectedType struct {
 		timestamp int64
 		err       error
 	}
@@ -88,47 +88,44 @@ func TestToTimestamp(t *testing.T) {
 	testCases := []struct {
 		description string
 		given       givenType
-		expected    expecedType
+		expected    expectedType
 	}{
 		{
 			description: "empty",
-			expected:    expecedType{timestamp: -62135596800},
+			expected:    expectedType{timestamp: -62135596800},
 		},
 		{
 			description: "wrong unit",
 			given:       givenType{time: time.Unix(0, 1549727875568573000), unit: 42},
-			expected:    expecedType{err: errors.New("unknown unit '42'")},
+			expected:    expectedType{err: errors.New("unknown unit '42'")},
 		},
 		{
 			description: "seconds",
 			given:       givenType{time: time.Unix(0, 1549727875568573000), unit: UnitSeconds},
-			expected:    expecedType{timestamp: 1549727875},
+			expected:    expectedType{timestamp: 1549727875},
 		},
 		{
 			description: "milliseconds",
 			given:       givenType{time: time.Unix(0, 1549727875568573000), unit: UnitMilliseconds},
-			expected:    expecedType{timestamp: 1549727875568},
+			expected:    expectedType{timestamp: 1549727875568},
 		},
 		{
 			description: "microseconds",
 			given:       givenType{time: time.Unix(0, 1549727875568573000), unit: UnitMicroseconds},
-			expected:    expecedType{timestamp: 1549727875568573},
+			expected:    expectedType{timestamp: 1549727875568573},
 		},
 		{
 			description: "nanoseconds",
 			given:       givenType{time: time.Unix(0, 1549727875568573000), unit: UnitNanoseconds},
-			expected:    expecedType{timestamp: 1549727875568573000},
+			expected:    expectedType{timestamp: 1549727875568573000},
 		},
 	}
 
 	for _, tt := range testCases {
 		t.Run(tt.description, func(t *testing.T) {
 			timestamp, err := ToTimestamp(tt.given.time, tt.given.unit)
+			equalError(t, err, tt.expected.err)
 			if err != nil {
-				equalError(t, err, tt.expected.err)
-				return
-			} else if tt.expected.err != nil {
-				equalError(t, err, tt.expected.err)
 				return
 			}
 
@@ -143,7 +140,7 @@ func TestParseTimestamp(t *testing.T) {
 		unit      TimeUnit
 	}
 
-	type expecedType struct {
+	type expectedType struct {
 		time time.Time
 		err  error
 	}
@@ -151,62 +148,59 @@ func TestParseTimestamp(t *testing.T) {
 	testCases := []struct {
 		description string
 		given       givenType
-		expected    expecedType
+		expected    expectedType
 	}{
 		{
 			description: "empty",
-			expected:    expecedType{time: time.Date(1970, 1, 1, 0, 0, 0, 00000000, time.UTC)},
+			expected:    expectedType{time: time.Date(1970, 1, 1, 0, 0, 0, 00000000, time.UTC)},
 		},
 		{
 			description: "wrong unit",
 			given:       givenType{timestamp: 1549741094, unit: 42},
-			expected:    expecedType{err: errors.New("unknown unit '42'")},
+			expected:    expectedType{err: errors.New("unknown unit '42'")},
 		},
 		{
 			description: "seconds",
 			given:       givenType{timestamp: 1549741094, unit: UnitSeconds},
-			expected:    expecedType{time: time.Date(2019, 2, 9, 19, 38, 14, 00000000, time.UTC)},
+			expected:    expectedType{time: time.Date(2019, 2, 9, 19, 38, 14, 00000000, time.UTC)},
 		},
 		{
 			description: "milliseconds",
 			given:       givenType{timestamp: 1549741094065, unit: UnitMilliseconds},
-			expected:    expecedType{time: time.Date(2019, 2, 9, 19, 38, 14, 65000000, time.UTC)},
+			expected:    expectedType{time: time.Date(2019, 2, 9, 19, 38, 14, 65000000, time.UTC)},
 		},
 		{
 			description: "microseconds",
 			given:       givenType{timestamp: 1549741094065178, unit: UnitMicroseconds},
-			expected:    expecedType{time: time.Date(2019, 2, 9, 19, 38, 14, 65178000, time.UTC)},
+			expected:    expectedType{time: time.Date(2019, 2, 9, 19, 38, 14, 65178000, time.UTC)},
 		},
 		{
 			description: "nanoseconds",
 			given:       givenType{timestamp: 1549741094065178000, unit: UnitNanoseconds},
-			expected:    expecedType{time: time.Date(2019, 2, 9, 19, 38, 14, 65178000, time.UTC)},
+			expected:    expectedType{time: time.Date(2019, 2, 9, 19, 38, 14, 65178000, time.UTC)},
 		},
 		{
 			description: "milliseconds/beyond nanosecond range",
 			given:       givenType{timestamp: 253402300799999, unit: UnitMilliseconds},
-			expected:    expecedType{time: time.Date(9999, 12, 31, 23, 59, 59, 999000000, time.UTC)},
+			expected:    expectedType{time: time.Date(9999, 12, 31, 23, 59, 59, 999000000, time.UTC)},
 		},
 		{
 			description: "milliseconds/before nanosecond range",
 			given:       givenType{timestamp: -62135596800000, unit: UnitMilliseconds},
-			expected:    expecedType{time: time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)},
+			expected:    expectedType{time: time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)},
 		},
 		{
 			description: "microseconds/beyond nanosecond range",
 			given:       givenType{timestamp: 253402300799999999, unit: UnitMicroseconds},
-			expected:    expecedType{time: time.Date(9999, 12, 31, 23, 59, 59, 999999000, time.UTC)},
+			expected:    expectedType{time: time.Date(9999, 12, 31, 23, 59, 59, 999999000, time.UTC)},
 		},
 	}
 
 	for _, tt := range testCases {
 		t.Run(tt.description, func(t *testing.T) {
 			timestamp, err := ParseTimestamp(tt.given.timestamp, tt.given.unit)
+			equalError(t, err, tt.expected.err)
 			if err != nil {
-				equalError(t, err, tt.expected.err)
-				return
-			} else if tt.expected.err != nil {
-				equalError(t, err, tt.expected.err)
 				return
 			}
 
@@ -223,38 +217,43 @@ func TestGuessUnit(t *testing.T) {
 
 	ref := time.Unix(0, 1549777538844829000)
 
-	type expecedType struct {
+	type expectedType struct {
 		unit TimeUnit
 	}
 
 	testCases := []struct {
 		description string
 		given       givenType
-		expected    expecedType
+		expected    expectedType
 	}{
 		{
 			description: "empty",
-			expected:    expecedType{unit: UnitSeconds},
+			expected:    expectedType{unit: UnitSeconds},
+		},
+		{
+			description: "minimum timestamp",
+			given:       givenType{timestamp: math.MinInt64, ref: ref},
+			expected:    expectedType{unit: UnitSeconds},
 		},
 		{
 			description: "seconds/exactly",
 			given:       givenType{timestamp: 1549777538, ref: ref},
-			expected:    expecedType{unit: UnitSeconds},
+			expected:    expectedType{unit: UnitSeconds},
 		},
 		{
 			description: "milliseconds/exactly",
 			given:       givenType{timestamp: 1549777538844, ref: ref},
-			expected:    expecedType{unit: UnitMilliseconds},
+			expected:    expectedType{unit: UnitMilliseconds},
 		},
 		{
 			description: "microseconds/exactly",
 			given:       givenType{timestamp: 1549777538844829, ref: ref},
-			expected:    expecedType{unit: UnitMicroseconds},
+			expected:    expectedType{unit: UnitMicroseconds},
 		},
 		{
 			description: "nanoseconds/exactly",
 			given:       givenType{timestamp: 1549777538844829000, ref: ref},
-			expected:    expecedType{unit: UnitNanoseconds},
+			expected:    expectedType{unit: UnitNanoseconds},
 		},
 	}
 
@@ -271,7 +270,7 @@ func TestParseFormatted(t *testing.T) {
 		formatted string
 	}
 
-	type expecedType struct {
+	type expectedType struct {
 		time   time.Time
 		layout string
 		err    error
@@ -280,17 +279,17 @@ func TestParseFormatted(t *testing.T) {
 	testCases := []struct {
 		description string
 		given       givenType
-		expected    expecedType
+		expected    expectedType
 	}{
 		{
 			description: "empty",
 			given:       givenType{formatted: ""},
-			expected:    expecedType{err: ErrParseFormatted, layout: ""},
+			expected:    expectedType{err: ErrParseFormatted, layout: ""},
 		},
 		{
 			description: "rfc1123",
 			given:       givenType{formatted: "Mon, 02 Jan 2006 15:04:05 UTC"},
-			expected:    expecedType{time: time.Date(2006, 1, 2, 15, 4, 5, 0, time.UTC), layout: time.RFC1123},
+			expected:    expectedType{time: time.Date(2006, 1, 2, 15, 4, 5, 0, time.UTC), layout: time.RFC1123},
 		},
 	}
 
@@ -298,11 +297,8 @@ func TestParseFormatted(t *testing.T) {
 		t.Run(tt.description, func(t *testing.T) {
 			parsed, layout, err := ParseFormatted(tt.given.formatted, time.Local)
 			equal(t, layout, tt.expected.layout)
+			equalError(t, err, tt.expected.err)
 			if err != nil {
-				equalError(t, err, tt.expected.err)
-				return
-			} else if tt.expected.err != nil {
-				equalError(t, err, tt.expected.err)
 				return
 			}
 
@@ -342,7 +338,6 @@ func TestFormatSimple(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -359,7 +354,7 @@ func TestFormatSimple(t *testing.T) {
 			)
 
 			if got := fixedDate.Format(goFormat); got != tt.want {
-				t.Errorf("ParseFormat() got %q, want %q", got, tt.want)
+				t.Errorf("FormatSimple() got %q, want %q", got, tt.want)
 			}
 		})
 	}

@@ -36,7 +36,7 @@ func ParseUnit(input string) (TimeUnit, error) {
 	return UnitSeconds, fmt.Errorf("failed to parse input '%v' to unit", input)
 }
 
-// ToTimestamp takes Go's default time type returns a timestamp of the given unit.
+// ToTimestamp returns the Unix timestamp in the given unit.
 func ToTimestamp(t time.Time, unit TimeUnit) (int64, error) {
 	var value int64
 	var precision time.Duration
@@ -62,11 +62,12 @@ func ToTimestamp(t time.Time, unit TimeUnit) (int64, error) {
 	return value, nil
 }
 
-func abs(i int64) int64 {
-	if i < 0 {
-		return -i
+// Use unsigned differences so even opposite int64 extremes fit.
+func distance(a, b int64) uint64 {
+	if a < b {
+		return uint64(b) - uint64(a)
 	}
-	return i
+	return uint64(a) - uint64(b)
 }
 
 // ParseTimestamp takes a timestamp of the given unit and returns Go's default time type.
@@ -99,11 +100,11 @@ func GuessUnit(timestamp int64, ref time.Time) TimeUnit {
 
 	var (
 		bestUnit = UnitNanoseconds
-		bestDiff = abs(ref.UnixNano() - timestamp)
+		bestDiff = distance(ref.UnixNano(), timestamp)
 	)
 
 	for _, c := range candidates {
-		diff := abs(c.val - timestamp)
+		diff := distance(c.val, timestamp)
 		if diff < bestDiff {
 			bestDiff = diff
 			bestUnit = c.unit
@@ -129,80 +130,32 @@ const (
 // Example input: "Mon, 02 Jan 2006 15:04:05 MST".
 // TZ is only used for inputs without a specific timezone, such as "2019-01-25 21:51:38".
 func ParseFormatted(input string, tz *time.Location) (time.Time, string, error) {
-	// "Mon, 02 Jan 2006 15:04:05 MST"
-	if t, err := time.ParseInLocation(time.RFC1123, input, tz); err == nil {
-		return parsedZone(t, time.RFC1123, tz)
-	}
-
-	// "Mon, 02 Jan 2006 15:04:05 -0700"
-	if t, err := time.ParseInLocation(time.RFC1123Z, input, tz); err == nil {
-		return t, time.RFC1123Z, nil
-	}
-
-	// "2006-01-02T15:04:05Z07:00"
-	if t, err := time.ParseInLocation(time.RFC3339, input, tz); err == nil {
-		if strings.ContainsAny(input, ".,") {
-			return t, time.RFC3339Nano, nil
+	// Try precision-specific stamps first because Stamp also accepts fractions.
+	for _, layout := range []string{
+		time.RFC1123, time.RFC1123Z, time.RFC3339, time.RFC822, time.RFC822Z,
+		time.RFC850, time.ANSIC, time.UnixDate, time.RubyDate, time.Kitchen,
+		time.StampNano, time.StampMicro, time.StampMilli, time.Stamp,
+		TimeFormatHTTP, TimeFormatGo, TimeFormatSimple,
+	} {
+		text := input
+		if layout == TimeFormatGo {
+			// Ignore the monotonic clock reading in time.Time.String().
+			text, _, _ = strings.Cut(input, " m=")
 		}
-		return t, time.RFC3339, nil
-	}
-
-	// "02 Jan 06 15:04 MST"
-	if t, err := time.ParseInLocation(time.RFC822, input, tz); err == nil {
-		return parsedZone(t, time.RFC822, tz)
-	}
-
-	// "02 Jan 06 15:04 -0700"
-	if t, err := time.ParseInLocation(time.RFC822Z, input, tz); err == nil {
-		return t, time.RFC822Z, nil
-	}
-
-	// "Monday, 02-Jan-06 15:04:05 MST"
-	if t, err := time.ParseInLocation(time.RFC850, input, tz); err == nil {
-		return parsedZone(t, time.RFC850, tz)
-	}
-
-	// "Mon Jan _2 15:04:05 2006"
-	if t, err := time.ParseInLocation(time.ANSIC, input, tz); err == nil {
-		return t, time.ANSIC, nil
-	}
-
-	// "Mon Jan _2 15:04:05 MST 2006"
-	if t, err := time.ParseInLocation(time.UnixDate, input, tz); err == nil {
-		return parsedZone(t, time.UnixDate, tz)
-	}
-
-	// "Mon Jan 02 15:04:05 -0700 2006"
-	if t, err := time.ParseInLocation(time.RubyDate, input, tz); err == nil {
-		return t, time.RubyDate, nil
-	}
-
-	// "3:04PM"
-	if t, err := time.ParseInLocation(time.Kitchen, input, tz); err == nil {
-		return t, time.Kitchen, nil
-	}
-
-	// Parse the precision-specific layouts first: Stamp also accepts fractions.
-	for _, layout := range []string{time.StampNano, time.StampMicro, time.StampMilli, time.Stamp} {
-		if t, err := time.ParseInLocation(layout, input, tz); err == nil {
-			return t, layout, nil
+		t, err := time.ParseInLocation(layout, text, tz)
+		if err != nil {
+			continue
 		}
+		switch layout {
+		case time.RFC1123, time.RFC822, time.RFC850, time.UnixDate:
+			return parsedZone(t, layout, tz)
+		case time.RFC3339:
+			if strings.ContainsAny(input, ".,") {
+				layout = time.RFC3339Nano
+			}
+		}
+		return t, layout, nil
 	}
-
-	// "Mon, 02 Jan 2006 15:04:05 GMT"
-	if t, err := time.ParseInLocation(TimeFormatHTTP, input, tz); err == nil {
-		return t, TimeFormatHTTP, nil
-	}
-
-	if t, err := time.ParseInLocation(TimeFormatGo, strings.Split(input, " m=")[0], tz); err == nil {
-		return t, TimeFormatGo, nil
-	}
-
-	// "2019-01-25 21:51:38"
-	if t, err := time.ParseInLocation(TimeFormatSimple, input, tz); err == nil {
-		return t, TimeFormatSimple, nil
-	}
-
 	return time.Time{}, "", ErrParseFormatted
 }
 
@@ -218,7 +171,7 @@ func parsedZone(t time.Time, layout string, tz *time.Location) (time.Time, strin
 	return t, layout, nil
 }
 
-// Operator for arithemtic operation.
+// Operator for arithmetic operations.
 type Operator uint
 
 const (
@@ -233,12 +186,12 @@ const (
 // ErrUnkownOperator is returned when no matching operator was found.
 var ErrUnkownOperator = errors.New("unkown operator")
 
-// ToOperator return the matching operator to the given string.
+// ToOperator returns the matching operator to the given string.
 func ToOperator(s string) (Operator, error) {
 	switch s {
-	case "+": //, "add", "plus":
+	case "+":
 		return Add, nil
-	case "-": //, "sub", "minus":
+	case "-":
 		return Sub, nil
 	}
 	return Undefined, fmt.Errorf("%w: '%v'", ErrUnkownOperator, s)
@@ -255,27 +208,21 @@ func Calculate(input time.Time, op Operator, amount int, unit string) (time.Time
 		return time.Time{}, ErrUnkownOperator
 	}
 
-	var duration time.Duration
+	var scale time.Duration
 
 	switch unit {
 	case "ns":
-		duration = time.Duration(amount) * time.Nanosecond
-		return input.Add(duration), nil
+		scale = time.Nanosecond
 	case "us":
-		duration = time.Duration(amount) * time.Microsecond
-		return input.Add(duration), nil
+		scale = time.Microsecond
 	case "ms":
-		duration = time.Duration(amount) * time.Millisecond
-		return input.Add(duration), nil
+		scale = time.Millisecond
 	case "s":
-		duration = time.Duration(amount) * time.Second
-		return input.Add(duration), nil
+		scale = time.Second
 	case "m":
-		duration = time.Duration(amount) * time.Minute
-		return input.Add(duration), nil
+		scale = time.Minute
 	case "h":
-		duration = time.Duration(amount) * time.Hour
-		return input.Add(duration), nil
+		scale = time.Hour
 	case "D":
 		return input.AddDate(0, 0, amount), nil
 	case "W":
@@ -284,9 +231,10 @@ func Calculate(input time.Time, op Operator, amount int, unit string) (time.Time
 		return input.AddDate(0, amount, 0), nil
 	case "Y":
 		return input.AddDate(amount, 0, 0), nil
+	default:
+		return time.Time{}, fmt.Errorf("unknown calculation unit %q", unit)
 	}
-
-	return time.Time{}, fmt.Errorf("unknown calculation unit %q", unit)
+	return input.Add(time.Duration(amount) * scale), nil
 }
 
 // FormatName returns the formatting to the given name (e.g. 'unix' or 'rfc3339').
@@ -334,65 +282,52 @@ func FormatName(format string) (string, error) {
 	}
 }
 
-// FormatSimple converts a simple format to Go's native formatting.
+var simpleLayout = strings.NewReplacer(
+	"{YYYY}", "2006",
+	"{YY}", "06",
+	"{MMMM}", "January",
+	"{MMM}", "Jan",
+	"{MM}", "01",
+	"{M}", "1",
+	"{DDDD}", "002",
+	"{DD}", "02",
+	"{D}", "2",
+	"{dddd}", "Monday",
+	"{ddd}", "Mon",
+	"{HH}", "15",
+	"{hh}", "03",
+	"{h}", "3",
+	"{A}", "PM",
+	"{a}", "pm",
+	"{mm}", "04",
+	"{m}", "4",
+	"{ss}", "05",
+	"{s}", "5",
+	"{F}", ".0",
+	"{FF}", ".00",
+	"{FFF}", ".000",
+	"{FFFF}", ".0000",
+	"{FFFFF}", ".00000",
+	"{FFFFFF}", ".000000",
+	"{FFFFFFF}", ".0000000",
+	"{FFFFFFFF}", ".00000000",
+	"{FFFFFFFFF}", ".000000000",
+	"{f}", ".9",
+	"{ff}", ".99",
+	"{fff}", ".999",
+	"{ffff}", ".9999",
+	"{fffff}", ".99999",
+	"{ffffff}", ".999999",
+	"{fffffff}", ".9999999",
+	"{ffffffff}", ".99999999",
+	"{fffffffff}", ".999999999",
+	"{ZZZ}", "-07:00",
+	"{ZZ}", "-0700",
+	"{Z}", "-07",
+	"{z}", "MST",
+)
+
+// FormatSimple converts a simple format to a Go time layout.
 func FormatSimple(format string) string {
-	format = strings.ReplaceAll(format, "{YYYY}", "2006") // Long year
-	format = strings.ReplaceAll(format, "{YY}", "06")     // Short year
-
-	format = strings.ReplaceAll(format, "{MMMM}", "January")
-	format = strings.ReplaceAll(format, "{MMM}", "Jan")
-	format = strings.ReplaceAll(format, "{MM}", "01") // Month (2-digit)
-	format = strings.ReplaceAll(format, "{M}", "1")   // Month (1-digit)
-
-	format = strings.ReplaceAll(format, "{DDDD}", "002") // Day of year
-	format = strings.ReplaceAll(format, "{DDDD}", "__2") // Day of year
-
-	format = strings.ReplaceAll(format, "{DD}", "02") // Day of month (2-digit)
-	format = strings.ReplaceAll(format, "{D}", "2")   // Day of month (1-digit)
-
-	format = strings.ReplaceAll(format, "{dddd}", "Monday") // Day of week
-	format = strings.ReplaceAll(format, "{ddd}", "Mon")     // Day of week
-
-	format = strings.ReplaceAll(format, "{HH}", "15") // Hour 24 (2-digit)
-	format = strings.ReplaceAll(format, "{hh}", "03") // Hour 12 (2-digit)
-	format = strings.ReplaceAll(format, "{h}", "3")   // Hour 12 (1-digit)
-
-	format = strings.ReplaceAll(format, "{A}", "PM")
-	format = strings.ReplaceAll(format, "{a}", "pm")
-
-	format = strings.ReplaceAll(format, "{mm}", "04") // Minute (2-digit)
-	format = strings.ReplaceAll(format, "{m}", "4")   // Minute (1-digit)
-
-	format = strings.ReplaceAll(format, "{ss}", "05") // Second (2-digit)
-	format = strings.ReplaceAll(format, "{s}", "5")   // Second (1-digit)
-
-	// Arbitrary precision of fractional seconds.
-	// The dot won't be removed from the output :-/
-	format = strings.ReplaceAll(format, "{F}", ".0")
-	format = strings.ReplaceAll(format, "{FF}", ".00")
-	format = strings.ReplaceAll(format, "{FFF}", ".000")
-	format = strings.ReplaceAll(format, "{FFFF}", ".0000")
-	format = strings.ReplaceAll(format, "{FFFFF}", ".00000")
-	format = strings.ReplaceAll(format, "{FFFFFF}", ".000000")
-	format = strings.ReplaceAll(format, "{FFFFFFF}", ".0000000")
-	format = strings.ReplaceAll(format, "{FFFFFFFF}", ".00000000")
-	format = strings.ReplaceAll(format, "{FFFFFFFFF}", ".000000000")
-
-	format = strings.ReplaceAll(format, "{f}", ".9")
-	format = strings.ReplaceAll(format, "{ff}", ".99")
-	format = strings.ReplaceAll(format, "{fff}", ".999")
-	format = strings.ReplaceAll(format, "{ffff}", ".9999")
-	format = strings.ReplaceAll(format, "{fffff}", ".99999")
-	format = strings.ReplaceAll(format, "{ffffff}", ".999999")
-	format = strings.ReplaceAll(format, "{fffffff}", ".9999999")
-	format = strings.ReplaceAll(format, "{ffffffff}", ".99999999")
-	format = strings.ReplaceAll(format, "{fffffffff}", ".999999999")
-
-	// Timezone / Offset
-	format = strings.ReplaceAll(format, "{ZZZ}", "-07:00")
-	format = strings.ReplaceAll(format, "{ZZ}", "-0700")
-	format = strings.ReplaceAll(format, "{Z}", "-07")
-	format = strings.ReplaceAll(format, "{z}", "MST")
-
-	return format
+	return simpleLayout.Replace(format)
 }
