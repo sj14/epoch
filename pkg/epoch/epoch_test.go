@@ -134,6 +134,28 @@ func TestToTimestamp(t *testing.T) {
 	}
 }
 
+func TestTimestampBounds(t *testing.T) {
+	for _, unit := range []TimeUnit{UnitMilliseconds, UnitMicroseconds, UnitNanoseconds} {
+		for _, limit := range []int64{math.MinInt64, math.MaxInt64} {
+			boundary, err := ParseTimestamp(limit, unit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := ToTimestamp(boundary, unit)
+			if got != limit || err != nil {
+				t.Fatalf("got %d, %v", got, err)
+			}
+			outside := boundary.Add(-time.Nanosecond)
+			if limit > 0 {
+				outside = boundary.Add(time.Millisecond)
+			}
+			if _, err := ToTimestamp(outside, unit); err == nil {
+				t.Errorf("accepted %v for unit %v", outside, unit)
+			}
+		}
+	}
+}
+
 func TestParseTimestamp(t *testing.T) {
 	type givenType struct {
 		timestamp int64
@@ -307,6 +329,33 @@ func TestParseFormatted(t *testing.T) {
 	}
 }
 
+func TestFractionalLayouts(t *testing.T) {
+	for _, want := range []string{time.RFC3339, time.RFC3339Nano, time.Stamp, time.StampMilli, time.StampMicro, time.StampNano} {
+		input := time.Unix(0, 123456789).UTC().Format(want)
+		parsed, layout, err := ParseFormatted(input, time.UTC)
+		if err != nil || layout != want || parsed.Format(layout) != input {
+			t.Errorf("%s: got layout %q, %v", input, layout, err)
+		}
+	}
+}
+
+func TestNamedZone(t *testing.T) {
+	const input = "Sat Jul 18 17:46:45 CEST 2020"
+	if _, _, err := ParseFormatted(input, time.UTC); !errors.Is(err, ErrParseFormatted) {
+		t.Errorf("unexpected error: %v", err)
+	}
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{input, "Sat, 18 Jul 2020 15:46:45 GMT", "Sat, 18 Jul 2020 17:46:45 +0200"} {
+		got, _, err := ParseFormatted(s, berlin)
+		if err != nil || got.Unix() != 1595087205 {
+			t.Errorf("%s: got %v, %v", s, got, err)
+		}
+	}
+}
+
 func TestFormatSimple(t *testing.T) {
 	t.Parallel()
 
@@ -357,5 +406,25 @@ func TestFormatSimple(t *testing.T) {
 				t.Errorf("FormatSimple() got %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestStrftime(t *testing.T) {
+	date := time.Unix(-1, 12345678).UTC()
+	for pattern, want := range map[string]string{
+		"%s.%N":                   "-1.012345678",
+		"%3N %6N %9N":             "012 012345 012345678",
+		"2006 Jan 02 %%Y %Y":      "2006 Jan 02 %Y 1969",
+		"%a %b %d %I:%M:%S %p %Z": "Wed Dec 31 11:59:59 PM UTC",
+	} {
+		got, err := Strftime(date, pattern)
+		if err != nil || got != want {
+			t.Errorf("Strftime(%q) = %q, %v; want %q", pattern, got, err, want)
+		}
+	}
+	for _, pattern := range []string{"%", "%q", "%3", "%6Y", "%2N"} {
+		if _, err := Strftime(date, pattern); err == nil {
+			t.Errorf("accepted invalid pattern %q", pattern)
+		}
 	}
 }

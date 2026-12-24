@@ -77,7 +77,7 @@ Usage of epoch:
   -calc string
         apply basic time calculations, e.g. '+30m -5h +3M -10Y'
   -format string
-        human readable output format, such as 'rfc3339' (see readme for details)
+        output format: named (rfc3339), strftime (%Y-%m-%d) or simple ({YYYY}-{MM}-{DD})
   -quiet
         don't output guessed units
   -tz string
@@ -268,6 +268,59 @@ using seconds as unit
 ```
 
 ## Supported Formats
+
+### Simple patterns
+
+Use braces for case-sensitive placeholders. For example, `{MM}` means month
+and `{mm}` means minutes. A `%` selects strftime for the entire pattern,
+so use one syntax at a time.
+
+```console
+$ epoch -tz UTC -format '{YYYY}-{MM}-{DD} {HH}:{mm}:{ss}{FFF}' 1595087205123ms
+2020-07-18 15:46:45.123
+```
+
+| Placeholders | Meaning |
+| --- | --- |
+| `{YYYY}`, `{YY}` | Four-digit and two-digit year |
+| `{MMMM}`, `{MMM}`, `{MM}`, `{M}` | Full, abbreviated, padded and unpadded month |
+| `{DDDD}`, `{DD}`, `{D}` | Day of year, padded and unpadded day of month |
+| `{dddd}`, `{ddd}` | Full and abbreviated weekday name |
+| `{HH}`, `{hh}`, `{h}` | 24-hour clock, padded and unpadded 12-hour clock |
+| `{A}`, `{a}` | AM/PM and am/pm |
+| `{mm}`, `{m}`, `{ss}`, `{s}` | Padded and unpadded minutes and seconds |
+| `{F}` … `{FFFFFFFFF}` | Fractional seconds including the decimal point, fixed precision |
+| `{f}` … `{fffffffff}` | As above, with trailing zeros and any unused decimal point removed |
+| `{ZZZ}`, `{ZZ}`, `{Z}`, `{z}` | Offset (`+02:00`, `+0200`, `+02`) and zone abbreviation |
+
+### strftime patterns
+
+If `-format` contains `%`, `epoch` treats it as a case-sensitive
+strftime pattern. The following directives are supported:
+
+| Directives | Meaning |
+| --- | --- |
+| `%Y`, `%y` | Four-digit and two-digit year |
+| `%m`, `%B`, `%b` | Month number, full name and abbreviated name |
+| `%d`, `%e`, `%j` | Zero-padded day, space-padded day and day of year |
+| `%A`, `%a` | Full and abbreviated weekday name |
+| `%H`, `%I`, `%M`, `%S`, `%p` | 24-hour clock, 12-hour clock, minutes, seconds and AM/PM |
+| `%F`, `%T`, `%R` | `%Y-%m-%d`, `%H:%M:%S` and `%H:%M` |
+| `%z`, `%Z` | UTC offset (`+0200`) and time zone abbreviation |
+| `%s` | Unix timestamp in seconds |
+| `%3N`, `%6N`, `%9N`, `%N` | Fractional seconds with 3, 6, 9 or 9 digits, without the decimal point |
+| `%%` | Literal percent sign |
+
+Day and month names are in English. Unsupported directives return an error.
+
+```console
+$ epoch -tz UTC -format '%Y-%m-%d %H:%M:%S' 1595087205
+2020-07-18 15:46:45
+$ epoch -tz Europe/Berlin -format '%F %T %z' '2020-07-18T15:46:45Z'
+2020-07-18 17:46:45 +0200
+```
+
+### Named formats
 
 All current Go formats as of 2019-01-26 (https://golang.org/pkg/time/#pkg-constants):
 

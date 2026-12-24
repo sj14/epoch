@@ -24,7 +24,7 @@ var (
 func main() {
 	var (
 		unit        = flag.String("unit", "guess", "unit for timestamps: s, ms, us, ns")
-		format      = flag.String("format", "", "human readable output format, such as 'rfc3339' (see readme for details)")
+		format      = flag.String("format", "", "output format: named (rfc3339), strftime (%Y-%m-%d) or simple ({YYYY}-{MM}-{DD})")
 		tz          = flag.String("tz", "", `the timezone to use, e.g. 'Local' (default), 'UTC', or a name corresponding to the IANA Time Zone database, such as 'America/New_York'`)
 		quiet       = flag.Bool("quiet", false, "don't output guessed units")
 		versionFlag = flag.Bool("version", false, fmt.Sprintf("print version information of this release (%v)", version))
@@ -122,11 +122,7 @@ func run(input, now, calc, unitFlag, formatName, tz string, quiet bool) (string,
 		}
 		return strconv.FormatInt(value, 10), nil
 	}
-	layout, err := epoch.FormatName(formatName)
-	if err != nil {
-		return "", err
-	}
-	return formatTime(t, layout), nil
+	return formatTime(t, formatName)
 }
 
 func applyCalculations(t time.Time, calc string) (time.Time, error) {
@@ -151,11 +147,25 @@ func applyCalculations(t time.Time, calc string) (time.Time, error) {
 	return t, nil
 }
 
-func formatTime(t time.Time, layout string) string {
+func formatTime(t time.Time, format string) (string, error) {
+	if strings.Contains(format, "%") {
+		return epoch.Strftime(t, format)
+	}
+	if strings.ContainsAny(format, "{}") {
+		layout := epoch.FormatSimple(format)
+		if strings.ContainsAny(layout, "{}") {
+			return "", fmt.Errorf("invalid simple format %q", format)
+		}
+		return t.Format(layout), nil
+	}
+	layout, err := epoch.FormatName(format)
+	if err != nil {
+		return "", err
+	}
 	if layout == epoch.TimeFormatHTTP {
 		t = t.UTC()
 	}
-	return t.Format(layout)
+	return t.Format(layout), nil
 }
 
 func readInput() (string, error) {

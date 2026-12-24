@@ -3,6 +3,7 @@ package epoch
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -330,4 +331,57 @@ var simpleLayout = strings.NewReplacer(
 // FormatSimple converts a simple format to a Go time layout.
 func FormatSimple(format string) string {
 	return simpleLayout.Replace(format)
+}
+
+var strftimeLayouts = map[byte]string{
+	'Y': "2006", 'y': "06",
+	'm': "01", 'B': "January", 'b': "Jan",
+	'd': "02", 'e': "_2", 'j': "002",
+	'A': "Monday", 'a': "Mon",
+	'H': "15", 'I': "03", 'M': "04", 'S': "05", 'p': "PM",
+	'z': "-0700", 'Z': "MST",
+	'F': time.DateOnly, 'T': time.TimeOnly, 'R': "15:04",
+}
+
+// Strftime formats t using a subset of strftime directives.
+// It returns an error for unsupported or incomplete directives.
+func Strftime(t time.Time, pattern string) (string, error) {
+	var out strings.Builder
+	for {
+		text, rest, found := strings.Cut(pattern, "%")
+		// Only format directives: literal text may itself contain Go layout tokens.
+		out.WriteString(text)
+		if !found {
+			return out.String(), nil
+		}
+		if rest == "" {
+			return "", fmt.Errorf("incomplete strftime directive: trailing %%")
+		}
+
+		code := rest[0]
+		pattern = rest[1:]
+		switch code {
+		case '%':
+			out.WriteByte('%')
+		case 's':
+			out.WriteString(strconv.FormatInt(t.Unix(), 10))
+		case 'N', '3', '6', '9':
+			digits := 9
+			if code != 'N' {
+				if !strings.HasPrefix(pattern, "N") {
+					return "", fmt.Errorf("expected %%%cN in strftime pattern", code)
+				}
+				pattern = pattern[1:]
+				digits = int(code - '0')
+			}
+			nanos := fmt.Sprintf("%09d", t.Nanosecond())
+			out.WriteString(nanos[:digits])
+		default:
+			layout, ok := strftimeLayouts[code]
+			if !ok {
+				return "", fmt.Errorf("unsupported strftime directive: %%%c", code)
+			}
+			out.WriteString(t.Format(layout))
+		}
+	}
 }

@@ -26,6 +26,12 @@ func TestRun(t *testing.T) {
 		{name: "conflicting units", args: args{input: "1ms", unitFlag: "s"}, wantErr: true},
 
 		// Remember that timezone "Local" can't be used as the CI might have a different timezone!
+		{name: "simple/timestamp", args: args{input: "1595087205123ms", unitFlag: "guess", tzFlag: "UTC", formatFlag: "{YYYY}-{MM}-{DD} {HH}:{mm}:{ss}{FFF}"}, want: "2020-07-18 15:46:45.123"},
+		{name: "simple/formatted", args: args{input: "2020-07-18T15:46:45Z", unitFlag: "guess", tzFlag: "Europe/Berlin", formatFlag: "{HH}:{mm} {ZZZ}"}, want: "17:46 +02:00"},
+		{name: "simple/unknown placeholder", args: args{input: "0s", unitFlag: "guess", formatFlag: "{YYYY}-{unknown}"}, wantErr: true},
+		{name: "strftime/timestamp", args: args{input: "1595087205", unitFlag: "guess", tzFlag: "UTC", formatFlag: "%Y-%m-%d %H:%M:%S"}, want: "2020-07-18 15:46:45"},
+		{name: "strftime/formatted", args: args{input: "2020-07-18T15:46:45Z", unitFlag: "guess", tzFlag: "Europe/Berlin", formatFlag: "%F %T %z %%"}, want: "2020-07-18 17:46:45 +0200 %"},
+		{name: "unknown format", args: args{input: "0s", unitFlag: "guess", formatFlag: "unknown"}, wantErr: true},
 		{name: "empty input", args: args{now: "2020-07-18 17:46:45.215239 +0200 CEST", unitFlag: "guess"}, want: "1595087205"},
 		{name: "empty input/utc", args: args{now: "2020-07-18 17:46:45.215239 +0200 CEST", tzFlag: "UTC", unitFlag: "guess"}, want: "2020-07-18 15:46:45.215239 +0000 UTC"},
 
