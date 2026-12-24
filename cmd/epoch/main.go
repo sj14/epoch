@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"strconv"
@@ -161,13 +162,7 @@ func readInput() (string, error) {
 			return "", nil
 		}
 
-		// read the input from the pipe
-		reader := bufio.NewReader(os.Stdin)
-		input, err := reader.ReadString('\n')
-		if err != nil {
-			return "", fmt.Errorf("failed to read input: %v", err)
-		}
-		return strings.TrimSpace(input), nil
+		return readLine(os.Stdin)
 	}
 
 	// from argument
@@ -176,6 +171,14 @@ func readInput() (string, error) {
 	}
 
 	return flag.Arg(0), nil
+}
+
+func readLine(r io.Reader) (string, error) {
+	input, err := bufio.NewReader(r).ReadString('\n')
+	if err != nil && !(err == io.EOF && len(input) > 0) {
+		return "", fmt.Errorf("failed to read input: %w", err)
+	}
+	return strings.TrimSpace(input), nil
 }
 
 func parseUnit(input, unitFlag string) (string, string, error) {
