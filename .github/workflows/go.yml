@@ -29,4 +29,4 @@ jobs:
       - name: Test
         run: go test -race ./...
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v9.3.0
+        uses: golangci/golangci-lint-action@v10.0.0
