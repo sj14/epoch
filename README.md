@@ -48,6 +48,15 @@ $ epoch -calc "-30m +1h -5D +3W -6M +2Y" -tz "local" "2020-07-18 17:46:45.215239
 
 The functionallity is implemented as a package and can be used in other programs.
 
+### GPS time in the Go package
+
+Use `epoch.UnixToGPS(1483228800)` to get `1167264018` GPS seconds, or
+`epoch.GPSToUnix(1167264018)` for the reverse conversion. Both functions
+return an `(int64, error)` pair and accept whole seconds from the GPS epoch
+(1980-01-06 UTC) onward. An inserted leap second has no distinct Unix second
+and returns `epoch.ErrGPSLeapSecond`. Future dates assume no additional
+leap seconds beyond the [published table](https://www.nist.gov/pml/time-and-frequency-division/time-realization/leap-seconds).
+
 ## Installation
 
 ### Precompiled Binaries
