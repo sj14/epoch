@@ -25,7 +25,7 @@ var gpsLeapTransitions = [...]int64{
 // second, the offset is assumed to remain constant.
 func UnixToGPS(unix int64) (int64, error) {
 	if unix < gpsEpochUnix {
-		return 0, errors.New("Unix timestamp precedes the GPS epoch")
+		return 0, errors.New("cannot convert a Unix timestamp before the GPS epoch")
 	}
 	gps := unix - gpsEpochUnix
 	for _, transition := range gpsLeapTransitions {
